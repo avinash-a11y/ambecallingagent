@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+aria.db
+elevenlabs/.provisioned.json
+.pytest_cache/
+.vercel
+.deploy-secrets.env
+.env*
+!.env.example

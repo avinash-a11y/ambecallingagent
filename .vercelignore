@@ -1,0 +1,14 @@
+.venv
+tests
+docs
+scripts
+elevenlabs/.provisioned.json
+aria.db
+.env
+__pycache__
+.pytest_cache
+Dockerfile
+docker-compose.yml
+.deploy-secrets.env
+.vercel
+.env.local

@@ -1,0 +1,17 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+sqlalchemy>=2.0.30
+psycopg[binary]>=3.2
+pydantic>=2.7
+pydantic-settings>=2.3
+httpx>=0.27
+PyJWT>=2.8
+phonenumbers>=8.13
+tzdata
+email-validator>=2.1
+python-multipart>=0.0.9
+celery[redis]>=5.4
+redis>=5.0
+cryptography>=42
+pytest>=8.0
+jsonschema>=4.20  # only for validating agent payloads offline (optional)
