@@ -54,7 +54,8 @@ class Registry:
 
     def status(self) -> dict[str, str]:
         mode = lambda x: "live" if getattr(x, "live", False) else "mock"  # noqa: E731
-        return {"elevenlabs": mode(self.elevenlabs), "jobdiva": mode(self.jobdiva), "google_calendar": mode(self.calendar),
+        el = "simulated" if getattr(self.elevenlabs, "simulated", False) else mode(self.elevenlabs)
+        return {"elevenlabs": el, "jobdiva": mode(self.jobdiva), "google_calendar": mode(self.calendar),
                 "gmail": mode(self.gmail), "ringcentral_sms": mode(self.sms),
                 "calendly": "live" if self.calendly.api_token else ("static_link" if get_config().calendly_booking_url else "unconfigured")}
 

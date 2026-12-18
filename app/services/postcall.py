@@ -97,7 +97,7 @@ def qualify(call: Call, cand: Candidate, outcome: str) -> Optional[str]:
         return "Hot Lead"
     if outcome == "booked":
         return "Hot Lead" if "enthusiastic" in flags else "Qualified"
-    if _bool(prof.get("licensed")) and _bool(prof.get("open_to_travel")):
+    if _bool(prof.get("licensed")) and (_bool(prof.get("open_to_travel")) or _bool(prof.get("looking_for_role"))):
         return "Qualified"
     return "Needs Review"
 
@@ -233,6 +233,9 @@ def build_handoff(db: Session, call: Call, cand: Candidate, rec: Optional[Recrui
         "top_states": p.get("top_states") or [], "target_start_date": p.get("start_date"),
         "weekly_rate_expectation": p.get("rate_ballpark"), "shift": p.get("shift"), "certifications": p.get("certifications"),
         "concerns": p.get("concerns"), "licensed": p.get("licensed"), "open_to_travel": p.get("open_to_travel"),
+        "looking_for_role": p.get("looking_for_role"), "licensed_states": p.get("licensed_states") or [],
+        "availability": p.get("availability"), "best_time_to_connect": p.get("best_time_to_connect"),
+        "lead_source": cand.lead_source,
         "scenario_flags": list(call.scenario_flags or []), "qualification_tag": call.qualification_tag, "call_outcome": call.outcome,
         "meeting": ({"recruiter": rec.name if rec else None, "start_utc": meeting.start_utc.isoformat(),
                      "start_local": tzs.spoken_time(meeting.start_utc, tz), "meet_link": meeting.meet_link} if meeting else None),
@@ -255,7 +258,10 @@ def handoff_note(h: dict) -> str:
         lines.append(f"Callback due: {h['callback_at']}")
     lines += [
         f"Candidate: {c['name']} | {c['phone']} | {c.get('email') or 'no email'}",
-        f"Specialty: {h.get('specialty') or '-'} ({h.get('years_experience') or '?'} yrs) | Licensed: {h.get('licensed')} | Open to travel: {h.get('open_to_travel')}",
+        f"Source: {h.get('lead_source') or '-'} | Looking for a role: {h.get('looking_for_role')}",
+        f"Specialty: {h.get('specialty') or '-'} ({h.get('years_experience') or '?'} yrs) | Licensed: {h.get('licensed')}"
+        f" ({', '.join(h.get('licensed_states') or []) or '-'}) | Open to travel: {h.get('open_to_travel')}",
+        f"Available to start: {h.get('availability') or h.get('target_start_date') or '-'} | Best time to connect: {h.get('best_time_to_connect') or '-'}",
         f"Assignment: {h.get('assignment_status') or '-'}" + (f", ends {h['contract_end_date']}" if h.get("contract_end_date") else ""),
         f"Top states: {', '.join(h['top_states']) or '-'} | Target start: {h.get('target_start_date') or '-'}",
         f"Weekly rate (candidate-stated): {h.get('weekly_rate_expectation') or 'not discussed'}",

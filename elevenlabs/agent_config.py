@@ -16,15 +16,16 @@ FIRST_MESSAGE = "Hi, may I please speak with {{first_name}}?"  # Manual 4.1 Step
 # Voicemail (Manual Scenario 07 intent: ~20 seconds, AI disclosure, Ambe callback number, opt-out line).
 # >>> Replace with the Manual's exact approved wording if it differs. <<<
 VOICEMAIL_MESSAGE = (
-    "Hi {{first_name}}, this is ARIA, an AI assistant calling on behalf of Ambe Healthcare Staffing about travel "
-    "{{specialty}} assignments that may be a great fit. Please call us back at {{callback_number}} whenever it's "
+    "Hi {{first_name}}, this is ARIA, an AI assistant from Ambe Healthcare Staffing. We'd love to set up a quick call "
+    "for you with one of our recruiters about nursing opportunities. Please call us back at {{callback_number}} whenever it's "
     "convenient. If you'd prefer we don't call again, just let us know. Thanks, and have a great day."
 )
 
 SAMPLE_VARIABLES = {
     "call_id": "test-call", "candidate_id": "test-candidate", "recruiter_id": "", "first_name": "Jane", "candidate_name": "Jane Doe",
-    "specialty": "ICU RN", "candidate_email": "jane@example.com", "candidate_state": "NJ", "recruiter_name": "Alex Rivera",
-    "lead_source": "you previously registered with Ambe Healthcare Staffing", "campaign_name": "Test", "callback_number": "(201) 555-0100",
+    "specialty": "ICU RN", "candidate_email": "jane.test@example.com", "candidate_state": "NJ", "recruiter_name": "Test Recruiter",
+    "lead_source": "you applied to Ambe Healthcare Staffing through Indeed",
+    "application_phrase": "We received your application through Indeed", "campaign_name": "Test", "callback_number": "(201) 555-0100",
     "is_callback": "false", "callback_context": "", "candidate_timezone": "America/New_York", "current_local_time": "Monday, January 05, 2026 10:00 AM",
     "known_profile": "none yet", "transfer_number": "", "live_transfer_available": "false",
 }
@@ -72,7 +73,11 @@ def build_tools(base_url: str, secret: str) -> dict[str, dict[str, Any]]:
             "and to report how many questions you've asked. Never include a rate you made up.",
             "record_call_data",
             {
+                "looking_for_role": S("boolean", "Currently looking for a new role or assignment"),
                 "licensed": S("boolean", "Currently licensed in the specialty"),
+                "licensed_states": {"type": "array", "description": "States where they hold a licence, as 2-letter codes (add 'compact' as a concern if they have a compact licence)", "items": {"type": "string", "description": "Two-letter US state code"}},
+                "availability": S("string", "When they are available to start an assignment, in their words"),
+                "best_time_to_connect": S("string", "Best day/time to connect with the recruiter, in their words"),
                 "open_to_travel": S("boolean", "Open to travel assignments"),
                 "assignment_status": S("string", "available, on_assignment or unknown", enum=["available", "on_assignment", "unknown"]),
                 "contract_end_date": S("string", "YYYY-MM-DD if on assignment"),
@@ -156,7 +161,11 @@ def build_tools(base_url: str, secret: str) -> dict[str, dict[str, Any]]:
 
 
 DATA_COLLECTION = {
+    "looking_for_role": {"type": "boolean", "description": "Is the candidate currently looking for a new role or assignment? Null if never discussed."},
     "licensed": {"type": "boolean", "description": "Is the candidate currently licensed in their specialty? Null if never discussed."},
+    "licensed_states": {"type": "string", "description": "States where the candidate is licensed, comma-separated 2-letter codes."},
+    "availability": {"type": "string", "description": "When the candidate is available to start an assignment, in their words."},
+    "best_time_to_connect": {"type": "string", "description": "Best day/time the candidate gave to speak with a recruiter."},
     "open_to_travel": {"type": "boolean", "description": "Is the candidate open to travel assignments right now? Null if never discussed."},
     "assignment_status": {"type": "string", "description": "One of: available, on_assignment, unknown."},
     "contract_end_date": {"type": "string", "description": "Current contract end date if on assignment (YYYY-MM-DD if possible)."},

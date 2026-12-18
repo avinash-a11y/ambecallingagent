@@ -19,7 +19,7 @@ from ..jobs import SCHEDULE
 log = logging.getLogger("aria.cron")
 router = APIRouter(prefix="/api/v1/internal", tags=["Internal"])
 
-WINDOW_SECS = 50  # keep inside the function's max duration; the next cron fire takes over
+WINDOW_SECS = float(os.environ.get("CRON_WINDOW_SECS", "50"))  # keep inside the function's max duration
 
 
 def _check(authorization: str | None) -> None:
@@ -37,11 +37,11 @@ def run_cycle(window: float = WINDOW_SECS) -> dict:
     ran: dict[str, int] = {}
     errors: dict[str, str] = {}
     next_run = {}
-    for name, (_, every) in SCHEDULE.items():
-        if every <= 20:
-            next_run[name] = start  # fast jobs: run repeatedly inside this invocation
-        else:  # slow jobs: run once when this minute crosses an interval boundary
-            next_run[name] = start if int(start // every) != int((start - 60) // every) else float("inf")
+    for name in SCHEDULE:
+        # Every job runs at the start of each invocation (all are idempotent sweeps), so it works whether the
+        # pinger fires every minute (Pro / external pinger) or every 15 minutes (Vercel Hobby schedules).
+        # Fast jobs (<= 20 s) then repeat inside the window; slow jobs run once.
+        next_run[name] = start
     while True:
         now = time.time()
         for name, (fn, every) in SCHEDULE.items():

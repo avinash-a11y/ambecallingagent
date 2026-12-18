@@ -195,7 +195,11 @@ def schedule_follow_up(body: FollowUpIn, db: Session = Depends(get_db)) -> dict:
 
 
 class RecordIn(ToolBase):
+    looking_for_role: Optional[bool] = None
     licensed: Optional[bool] = None
+    licensed_states: Optional[list[str]] = None
+    availability: Optional[str] = None
+    best_time_to_connect: Optional[str] = None
     open_to_travel: Optional[bool] = None
     assignment_status: Optional[Literal["available", "on_assignment", "unknown"]] = None
     contract_end_date: Optional[str] = None

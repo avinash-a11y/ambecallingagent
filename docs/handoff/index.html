@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARIA Voice Agent: API access, keys and remaining work</title>
+<meta name="claude:search" content="Handoff and status page for the ARIA outbound voice agent backend built for Ambe Healthcare Staffing. Lists the API address and login the frontend developer needs, which server keys are set or still missing, the endpoints for each dashboard screen, and a checklist of remaining work by owner. Also known as a project status report or developer handoff.">
+<style>
+  :root{
+    --ink:#14213d; --muted:#5b6578; --line:#e3e7ee; --bg:#f6f8fb; --card:#fff;
+    --brand:#3b4cca; --brand-soft:#eceefc;
+    --ok:#117a4d; --ok-bg:#e3f6ec; --warn:#a15c00; --warn-bg:#fdf1dc; --bad:#b3261e; --bad-bg:#fde7e5;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:980px;margin:0 auto;padding:32px 20px 64px}
+  header{background:linear-gradient(135deg,#25306f,#3b4cca);color:#fff;border-radius:16px;padding:28px 30px;margin-bottom:22px}
+  header h1{margin:0 0 6px;font-size:26px;line-height:1.2}
+  header p{margin:0;color:#dfe3ff;max-width:680px}
+  .meta{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:16px;font-size:13px;color:#cfd5ff}
+  .meta b{color:#fff;font-weight:600}
+  h2{font-size:19px;margin:34px 0 4px}
+  h2 .n{display:inline-block;background:var(--brand);color:#fff;border-radius:8px;min-width:26px;text-align:center;padding:0 7px;margin-right:8px;font-size:15px}
+  .sub{color:var(--muted);margin:0 0 14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:12px 0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .stat .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .stat .v{font-size:15px;font-weight:600;word-break:break-all;margin-top:2px}
+  .stat .d{font-size:13px;color:var(--muted);margin-top:2px}
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14px}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#f0f3f9;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+  tr:last-child td{border-bottom:0}
+  tr{break-inside:avoid}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;background:#eef1f7;padding:1px 5px;border-radius:4px;word-break:break-word}
+  pre{background:#101936;color:#e7ebff;border-radius:10px;padding:14px 16px;overflow:auto;font-size:12.5px;line-height:1.5;margin:10px 0;break-inside:avoid;white-space:pre-wrap}
+  pre code{background:none;color:inherit;padding:0}
+  .tag{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:1px 9px;white-space:nowrap}
+  .ok{background:var(--ok-bg);color:var(--ok)} .warn{background:var(--warn-bg);color:var(--warn)} .bad{background:var(--bad-bg);color:var(--bad)} .info{background:var(--brand-soft);color:var(--brand)}
+  .callout{border-left:4px solid var(--brand);background:var(--brand-soft);border-radius:8px;padding:12px 16px;margin:14px 0}
+  .callout.warnc{border-color:#d58a1c;background:var(--warn-bg)}
+  .callout b:first-child{display:block;margin-bottom:2px}
+  ul.check{list-style:none;margin:6px 0;padding:0}
+  ul.check li{padding:7px 0 7px 30px;position:relative;border-bottom:1px solid var(--line);break-inside:avoid}
+  ul.check li:last-child{border-bottom:0}
+  ul.check li:before{content:"";position:absolute;left:4px;top:11px;width:15px;height:15px;border:2px solid #9aa4bb;border-radius:4px;background:#fff}
+  ul.check li.done:before{background:var(--ok);border-color:var(--ok)}
+  ul.check li.done:after{content:"";position:absolute;left:9px;top:14px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+  ul.check small{display:block;color:var(--muted)}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:760px){.two{grid-template-columns:1fr}}
+  footer{margin-top:40px;color:var(--muted);font-size:13px}
+  a{color:var(--brand)}
+  @media print{
+    body{background:#fff;font-size:12.5px}
+    .wrap{padding:0;max-width:none}
+    header{border-radius:10px;padding:20px 22px}
+    h2{break-after:avoid;margin-top:22px}
+    .card,.stat{break-inside:avoid}
+    .page-break{break-before:page}
+    @page{size:A4;margin:13mm}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>ARIA Voice Agent: API access, keys and remaining work</h1>
+  <p>Everything the frontend developer needs to start building against the live backend, which keys are in place, and what is still open. No frontend is part of this build.</p>
+  <div class="meta">
+    <span>Client <b>Ambe Healthcare Staffing</b></span>
+    <span>Status date <b>11 Dec 2026</b></span>
+    <span>Backend <b>Live on Vercel</b></span>
+    <span>Code <b>github.com/avinash-a11y/ambecallingagent</b></span>
+  </div>
+</header>
+
+<h2><span class="n">1</span>Start here: what the frontend developer gets</h2>
+<p class="sub">The frontend needs two things: the API address and a dashboard login. It never needs an ElevenLabs key or any other secret.</p>
+
+<div class="grid">
+  <div class="stat"><div class="k">API base URL</div><div class="v">https://ambe-aria-backend.vercel.app</div><div class="d">All endpoints are under <code>/api/v1</code></div></div>
+  <div class="stat"><div class="k">Interactive docs (Swagger)</div><div class="v">/docs</div><div class="d">Try every request in the browser</div></div>
+  <div class="stat"><div class="k">OpenAPI spec</div><div class="v">/openapi.json</div><div class="d">Import into Postman or generate a typed client</div></div>
+  <div class="stat"><div class="k">Dashboard login</div><div class="v">Email + password</div><div class="d">Shared privately by the backend owner. Not in this document or in GitHub.</div></div>
+</div>
+
+<div class="callout warnc"><b>Never put these in frontend code</b>
+The ElevenLabs API key, the tool secret, the cron secret, the webhook secret, JobDiva or Google credentials. They live only on the server. The frontend sends the user's login token and nothing else.</div>
+
+<div class="two">
+<div>
+<b>Log in</b>
+<pre><code>POST /api/v1/auth/login
+{"email": "...", "password": "..."}
+-> {"access_token": "...", "user": {role, ...}}
+
+Authorization: Bearer &lt;access_token&gt;
+(valid 12 hours; send user to login on 401)</code></pre>
+</div>
+<div>
+<b>Play a recording (needs the header, so fetch it)</b>
+<pre><code>const r = await fetch(base + audioUrl,
+  {headers: {Authorization: "Bearer " + token}});
+audio.src = URL.createObjectURL(await r.blob());</code></pre>
+</div>
+</div>
+
+<table style="break-inside:avoid">
+  <tr><th>Role</th><th>Can do</th></tr>
+  <tr><td><span class="tag info">admin</span></td><td>Everything: settings, users, audit log, webhook events, test calls</td></tr>
+  <tr><td><span class="tag info">manager</span></td><td>Campaigns, DNC removal, open orders, templates, recruiters, notifications, recording playback</td></tr>
+  <tr><td><span class="tag info">recruiter</span></td><td>Read only, and only their own calls, tasks and meetings. Transcripts yes, audio no.</td></tr>
+</table>
+
+<h2><span class="n">2</span>Server keys and secrets: what is set and what is missing</h2>
+<p class="sub">Names only. Values are stored in Vercel project settings and in the private <code>.deploy-secrets.env</code> on the backend owner's machine.</p>
+
+<table>
+  <tr><th>Key / setting</th><th>What it is for</th><th>Status</th></tr>
+  <tr><td><code>SECRET_KEY</code></td><td>Signs dashboard login tokens</td><td><span class="tag ok">Set</span></td></tr>
+  <tr><td><code>TOOLS_SHARED_SECRET</code></td><td>ElevenLabs calls the 8 in-call tools with it</td><td><span class="tag ok">Set</span></td></tr>
+  <tr><td><code>CRON_SECRET</code></td><td>Protects the background-job endpoint</td><td><span class="tag ok">Set</span></td></tr>
+  <tr><td><code>ELEVENLABS_WEBHOOK_SECRET</code></td><td>Verifies post-call webhooks from ElevenLabs</td><td><span class="tag ok">Set</span></td></tr>
+  <tr><td><code>ELEVENLABS_API_KEY</code></td><td>Place calls, fetch recordings, sync conversations</td><td><span class="tag warn">Set, borrowed</span> It is the key from the Railway <code>vide0</code> project. Replace with a dedicated key for Ambe.</td></tr>
+  <tr><td><code>ELEVENLABS_AGENT_ID</code></td><td>Which agent to dial with</td><td><span class="tag ok">Set</span> <code>agent_0501m9jpgj7re9s8d2efrrjxrqx8</code></td></tr>
+  <tr><td><code>ADMIN_BOOTSTRAP_EMAIL / PASSWORD</code></td><td>First admin account</td><td><span class="tag warn">Set, rotate</span> Create real users, then remove the bootstrap password.</td></tr>
+  <tr><td><code>ELEVENLABS_AGENT_PHONE_NUMBER_ID</code></td><td>The phone line calls go out on</td><td><span class="tag bad">Missing</span> No number exists in ElevenLabs yet</td></tr>
+  <tr><td><code>DATABASE_URL</code></td><td>Permanent database (Postgres)</td><td><span class="tag bad">Missing</span> Today it is a temporary SQLite file that resets</td></tr>
+  <tr><td><code>CORS_ORIGINS</code></td><td>Which website may call the API</td><td><span class="tag warn">Open to all</span> Lock to the dashboard address</td></tr>
+  <tr><td><code>JOBDIVA_CLIENT_ID / USERNAME / PASSWORD</code></td><td>Lead lists, candidate notes, tags</td><td><span class="tag bad">Missing</span> From Ambe's JobDiva admin</td></tr>
+  <tr><td><code>GOOGLE_SERVICE_ACCOUNT_JSON</code></td><td>Recruiter calendars, Meet links, Gmail confirmations</td><td><span class="tag bad">Missing</span> From Ambe's Google Workspace admin</td></tr>
+  <tr><td><code>RINGCENTRAL_CLIENT_ID / SECRET / JWT / SMS_FROM</code></td><td>Confirmation texts and STOP replies</td><td><span class="tag bad">Missing</span> From Ambe's RingCentral admin</td></tr>
+  <tr><td><code>CALENDLY_BOOKING_URL</code></td><td>Fallback booking link</td><td><span class="tag bad">Missing</span> From Ambe</td></tr>
+</table>
+
+<div class="callout"><b>Why some features show "mock"</b>
+An integration switches from <code>mock</code> to <code>live</code> by itself as soon as its keys are present. Today ElevenLabs is live. JobDiva, Google Calendar, Gmail and RingCentral SMS are still mock, so no real e-mail, text or JobDiva write happens yet. The status badge for this is <code>GET /api/v1/status</code>.</div>
+
+<h2><span class="n">3</span>API map: which endpoints each screen uses</h2>
+<p class="sub">Full list: 76 operations in <code>docs/API_ENDPOINTS.md</code>. Payload examples: <code>docs/API_REFERENCE.md</code>.</p>
+
+<table>
+  <tr><th>Screen</th><th>Main endpoints</th></tr>
+  <tr><td>Home</td><td><code>GET /overview</code> (poll every 10 to 15 s)</td></tr>
+  <tr><td>KPIs and reports</td><td><code>GET /kpis?start&amp;end</code></td></tr>
+  <tr><td>Call log</td><td><code>GET /calls</code> with filters for date, campaign, recruiter, outcome, scenario</td></tr>
+  <tr><td>Call detail</td><td><code>GET /calls/{id}</code> (transcript, summary, captured data, JobDiva handoff, meeting, tasks)</td></tr>
+  <tr><td>Recordings and transcripts</td><td><code>GET /calls/{id}/recording</code> (is it available, and why not), <code>GET /calls/{id}/audio?download=true</code>, <code>GET /calls/{id}/transcript?format=json|text</code>, <code>POST /calls/{id}/sync-elevenlabs</code></td></tr>
+  <tr><td>Campaigns and leads</td><td><code>/campaigns</code> (create, start, pause, resume, stop, refresh), <code>/campaigns/{id}/leads</code></td></tr>
+  <tr><td>Do-not-call</td><td><code>/dnc</code>, <code>/dnc/import</code>, <code>DELETE /dnc/{phone}</code> (reason required), <code>/dnc/audit</code></td></tr>
+  <tr><td>Candidates and consent</td><td><code>/candidates</code>, <code>/consent</code>, <code>/consent/bulk</code></td></tr>
+  <tr><td>Open orders</td><td><code>/open-orders</code> (including the Monday bulk replace <code>PUT</code>)</td></tr>
+  <tr><td>Meetings and tasks</td><td><code>/meetings</code>, <code>/tasks</code>, and their cancel and complete actions</td></tr>
+  <tr><td>Recruiters, templates, settings, users</td><td><code>/recruiters</code>, <code>/templates</code>, <code>/settings</code>, <code>/users</code>, <code>/audit-log</code></td></tr>
+  <tr><td>System status</td><td><code>/status</code>, <code>/healthz</code>, <code>/readyz</code></td></tr>
+</table>
+
+<div class="callout"><b>Recording playback has four gates</b>
+It plays only when the <code>RECORDING_ENABLED</code> setting is on, the <code>recording_enabled</code> business setting is on (off by default), the candidate consented on that call, and the ElevenLabs key works. When one is missing, <code>/recording</code> returns <code>available: false</code> with a plain-language <code>reason</code>. Show that text instead of a player. Audio is manager and admin only, and every play or download is logged.</div>
+
+<div class="callout warnc"><b>Do not call from the browser</b>
+<code>/api/v1/tools/*</code>, <code>/api/v1/webhooks/*</code> and <code>/api/v1/internal/cron/tick</code> are for ElevenLabs and schedulers and use server secrets.</div>
+
+<h2><span class="n">4</span>What is already built and working</h2>
+<ul class="check">
+  <li class="done">Backend API on Vercel: login, roles, calls, campaigns, DNC, consent, open orders, meetings, tasks, KPIs, settings, audit log<small>43 automated tests pass. Live checks: health, login, cron, tool security (no secret returns 401).</small></li>
+  <li class="done">ElevenLabs agent "ARIA" with the full prompt, voice, turn-taking, voicemail and end-call tools<small>14 data-collection fields and 8 evaluation criteria attached.</small></li>
+  <li class="done">8 in-call tools wired to the backend and secured with a bearer secret<small>Open orders, check slots, book meeting, send booking link, mark DNC, request callback, schedule follow-up, record call data. Tested on the live URL.</small></li>
+  <li class="done">Post-call webhook from ElevenLabs to the backend, signature checked<small>A signed test event got 200. An unsigned one got 401.</small></li>
+  <li class="done">Recording, transcript and sync APIs, and a sandbox so "Test AI agent" sessions in ElevenLabs can use the tools</li>
+  <li class="done">Compliance gate: consent, DNC, calling hours, frequency limits, with blocked attempts logged</li>
+  <li class="done">Handoff docs: frontend handoff, API reference, endpoint index, client requirements list, SIP bridge guide</li>
+  <li class="done">Code pushed to GitHub (<code>avinash-a11y/ambecallingagent</code>, branch <code>main</code>), with no secrets in it</li>
+</ul>
+
+<h2 class="page-break"><span class="n">5</span>Remaining work</h2>
+<p class="sub">Grouped by who has to do it. The first group blocks real phone calls.</p>
+
+<div class="card">
+<b>A. You (backend owner): needed before real calls</b> <span class="tag bad">Blocks go-live</span>
+<ul class="check">
+  <li>Attach a phone number to the ARIA agent in ElevenLabs (Twilio number, or the RingCentral SIP bridge), then set <code>ELEVENLABS_AGENT_PHONE_NUMBER_ID</code><small>Without this no outbound call connects. SIP bridge steps are in <code>docs/SIP_BRIDGE.md</code>.</small></li>
+  <li>Create a hosted Postgres (Neon or Supabase) and set <code>DATABASE_URL</code>, then redeploy<small>Until then, bookings, call logs and settings reset on cold starts.</small></li>
+  <li>Set up a per-minute pinger on <code>GET /api/v1/internal/cron/tick</code> with the cron secret (cron-job.org or GitHub Actions)<small>Vercel's free plan only runs one cron a day. Without the pinger the dialer and notification jobs don't run every minute.</small></li>
+  <li>Replace the borrowed ElevenLabs key with one created for Ambe, then redeploy</li>
+  <li>Switch on recording in settings (<code>recording_enabled</code>) once counsel approves</li>
+  <li>Run a real end-to-end test: one test call to an allow-listed phone, then check the transcript, summary, meeting and DNC in the API</li>
+</ul>
+</div>
+
+<div class="card">
+<b>B. Frontend developer</b> <span class="tag info">Can start now</span>
+<ul class="check">
+  <li>Build the dashboard against the live API using <code>docs/FRONTEND_HANDOFF.md</code> and Swagger<small>Data is test data and may reset until Postgres is in.</small></li>
+  <li>Role-aware screens, recording player (fetch then Blob), "Sync from ElevenLabs" button, integration status badge</li>
+  <li>Tell the backend owner the dashboard's real address so CORS can be locked to it</li>
+</ul>
+</div>
+
+<div class="card">
+<b>C. Ambe or the client: credentials and decisions</b> <span class="tag warn">Blocks the matching feature</span>
+<ul class="check">
+  <li>JobDiva API user, hotlist IDs, and the consent and write-back field names<small>Then run <code>scripts/jobdiva_probe.py</code> once to confirm the field mapping on their tenant.</small></li>
+  <li>Google Workspace service account with Calendar and Gmail access for each recruiter (domain-wide delegation)</li>
+  <li>RingCentral app (JWT) and an SMS-enabled number<small>US carriers need 10DLC registration, which can take days to weeks. Start early.</small></li>
+  <li>Calendly "20-Min Recruiter Discovery Call" link</li>
+  <li>Recruiter roster: name, e-mail, calendar, hours, JobDiva user, transfer number</li>
+  <li>Current open-orders list and who updates it each Monday</li>
+  <li>Prior written consent records for every candidate to be called, plus their existing DNC list</li>
+  <li>Counsel sign-off: consent wording, state calling hours, AI disclosure, recording policy</li>
+  <li>The Training Manual's exact voicemail script and lead-source wording<small>The prompt follows the SOW only. Wording beyond what the SOW quotes needs checking against the manual.</small></li>
+</ul>
+</div>
+
+<div class="card">
+<b>D. Hardening before launch</b> <span class="tag info">Before real candidates</span>
+<ul class="check">
+  <li>Lock <code>CORS_ORIGINS</code> to the dashboard address</li>
+  <li>Create real dashboard users and remove the bootstrap admin password</li>
+  <li>Confirm the state calling-hour defaults with counsel (the current ones are conservative placeholders)</li>
+  <li>Add error monitoring (Sentry) and review retention settings</li>
+</ul>
+</div>
+
+<h2><span class="n">6</span>How to test the voice agent today</h2>
+<ul class="check">
+  <li>In ElevenLabs, open the ARIA agent and click <b>Test AI agent</b>. Talk as a nurse candidate.</li>
+  <li>Try four scenarios: book a meeting, "stop calling me", "call me back Thursday", wrong number</li>
+  <li>Check the tool calls in the ElevenLabs conversation view, and the results through the API<small>These browser tests use a sandbox call and do not send the post-call webhook, so there is no full summary. A real phone call is needed for that.</small></li>
+</ul>
+
+<h2>Links</h2>
+<table>
+  <tr><td>Live API</td><td>https://ambe-aria-backend.vercel.app</td></tr>
+  <tr><td>Swagger docs</td><td>https://ambe-aria-backend.vercel.app/docs</td></tr>
+  <tr><td>Code</td><td>https://github.com/avinash-a11y/ambecallingagent</td></tr>
+  <tr><td>ElevenLabs agent</td><td><code>agent_0501m9jpgj7re9s8d2efrrjxrqx8</code> (ARIA, Ambe Outbound Voice Agent)</td></tr>
+  <tr><td>Docs in the repo</td><td><code>docs/FRONTEND_HANDOFF.md</code>, <code>API_REFERENCE.md</code>, <code>API_ENDPOINTS.md</code>, <code>EXTERNAL_REQUIREMENTS.md</code>, <code>SIP_BRIDGE.md</code>, <code>openapi.json</code></td></tr>
+</table>
+
+<footer>Contains no passwords or secret values. Credentials are shared privately.</footer>
+</div>
+</body>
+</html>

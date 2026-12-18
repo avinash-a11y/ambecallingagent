@@ -1,4 +1,4 @@
-"""ElevenLabs Agents client: outbound calls over the SIP trunk + conversation lookups."""
+"""ElevenLabs Agents client: outbound calls (Twilio number or SIP trunk) + conversation lookups."""
 from __future__ import annotations
 
 import hashlib
@@ -41,10 +41,21 @@ def sign_webhook(raw_body: bytes, secret: str, ts: Optional[int] = None) -> str:
 class ElevenLabsClient:
     live = True
 
-    def __init__(self, api_key: str, base_url: str, agent_id: str, phone_number_id: str, client: Optional[httpx.Client] = None):
+    def __init__(self, api_key: str, base_url: str, agent_id: str, phone_number_id: str, client: Optional[httpx.Client] = None,
+                 provider: str = "auto"):
         self.api_key, self.base_url = api_key, base_url.rstrip("/")
         self.agent_id, self.phone_number_id = agent_id, phone_number_id
         self._http = client or httpx.Client(timeout=30)
+        self._provider = provider if provider in ("twilio", "sip_trunk") else None
+
+    def provider(self) -> str:
+        """twilio or sip_trunk: from config, else looked up once from the ElevenLabs phone number."""
+        if not self._provider:
+            if not self.phone_number_id:
+                raise IntegrationError("No ElevenLabs phone number configured (ELEVENLABS_AGENT_PHONE_NUMBER_ID)", retryable=False)
+            info = self._req("GET", f"/v1/convai/phone-numbers/{self.phone_number_id}").json()
+            self._provider = "twilio" if info.get("provider") == "twilio" else "sip_trunk"
+        return self._provider
 
     def _req(self, method: str, path: str, **kw) -> httpx.Response:
         try:
@@ -65,10 +76,12 @@ class ElevenLabsClient:
             "to_number": to_number,
             "conversation_initiation_client_data": {"dynamic_variables": dynamic_variables},
         }
-        data = self._req("POST", "/v1/convai/sip-trunk/outbound-call", json=body).json()
+        path = "/v1/convai/twilio/outbound-call" if self.provider() == "twilio" else "/v1/convai/sip-trunk/outbound-call"
+        data = self._req("POST", path, json=body).json()
         if not data.get("success", True):
             raise IntegrationError(f"ElevenLabs refused the call: {data.get('message')}", retryable=False)
-        return {"conversation_id": data.get("conversation_id"), "sip_call_id": data.get("sip_call_id")}
+        return {"conversation_id": data.get("conversation_id"),
+                "sip_call_id": data.get("sip_call_id") or data.get("callSid") or data.get("call_sid")}
 
     def get_conversation(self, conversation_id: str) -> dict:
         return self._req("GET", f"/v1/convai/conversations/{conversation_id}").json()
@@ -107,8 +120,41 @@ class MockElevenLabs:
         return {"agent_id": "mock", "name": "ARIA (mock)"}
 
 
+class SimulatedElevenLabs:
+    """No phone line yet: ``outbound_call`` dials nothing and returns a simulated conversation id; the dialer then plays
+    a scripted conversation through the real tools and post-call pipeline (services/simulator.py).  Conversation and
+    agent lookups still go to the real ElevenLabs account when one is configured."""
+
+    live = False
+    simulated = True
+
+    def __init__(self, real: Optional["ElevenLabsClient"] = None):
+        self._real = real
+
+    def outbound_call(self, *, to_number: str, dynamic_variables: dict[str, Any], agent_id: Optional[str] = None) -> dict:
+        return {"conversation_id": f"sim_conv_{uuid.uuid4().hex[:20]}", "sip_call_id": f"sim_{uuid.uuid4().hex[:10]}"}
+
+    def get_conversation(self, conversation_id: str) -> dict:
+        if self._real and not conversation_id.startswith("sim_"):
+            return self._real.get_conversation(conversation_id)
+        raise IntegrationError("Simulated call: no ElevenLabs conversation to fetch", retryable=False)
+
+    def get_audio(self, conversation_id: str):
+        if self._real and not conversation_id.startswith("sim_"):
+            return self._real.get_audio(conversation_id)
+        raise IntegrationError("Simulated call: no recording", retryable=False)
+
+    def get_agent(self) -> dict:
+        return self._real.get_agent() if self._real else {"agent_id": "simulated", "name": "ARIA (simulated)"}
+
+
 def build_elevenlabs():
     c = get_config()
+    real = (ElevenLabsClient(c.elevenlabs_api_key, c.elevenlabs_base_url, c.elevenlabs_agent_id, c.elevenlabs_agent_phone_number_id,
+                             provider=c.elevenlabs_phone_provider) if c.elevenlabs_live else None)
+    if c.call_simulation_active:
+        return SimulatedElevenLabs(real)
     if c.elevenlabs_live:
-        return ElevenLabsClient(c.elevenlabs_api_key, c.elevenlabs_base_url, c.elevenlabs_agent_id, c.elevenlabs_agent_phone_number_id)
+        return ElevenLabsClient(c.elevenlabs_api_key, c.elevenlabs_base_url, c.elevenlabs_agent_id, c.elevenlabs_agent_phone_number_id,
+                                provider=c.elevenlabs_phone_provider)
     return MockElevenLabs()

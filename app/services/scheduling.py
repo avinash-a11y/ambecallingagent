@@ -286,7 +286,8 @@ def pick_recruiter(db: Session, candidate: Candidate, campaign_recruiter_id: Opt
             r = db.get(Recruiter, rid)
             if r and r.active and r.accepts_bookings:
                 return r
-    recs = db.scalars(select(Recruiter).where(Recruiter.active.is_(True), Recruiter.accepts_bookings.is_(True))).all()
+    recs = [r for r in db.scalars(select(Recruiter).where(Recruiter.active.is_(True), Recruiter.accepts_bookings.is_(True))).all()
+            if not (r.email or "").lower().endswith("@ambe.test")]  # the dashboard-test sandbox recruiter never gets real candidates
     if not recs:
         return None
     now = utcnow()

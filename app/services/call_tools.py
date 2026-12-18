@@ -372,8 +372,8 @@ def schedule_follow_up(db: Session, call: Call, *, follow_up_type: str, note: st
 def record_call_data(db: Session, call: Call, data: dict[str, Any]) -> dict:
     c = db.get(Candidate, call.candidate_id)
     prof = dict(c.profile or {})
-    keys = ("licensed", "open_to_travel", "assignment_status", "contract_end_date", "start_date", "rate_ballpark", "shift",
-            "certifications", "concerns", "years_experience")
+    keys = ("looking_for_role", "licensed", "open_to_travel", "assignment_status", "contract_end_date", "start_date", "availability",
+            "best_time_to_connect", "rate_ballpark", "shift", "certifications", "concerns", "years_experience")
     got = {}
     for k in keys:
         v = data.get(k)
@@ -384,6 +384,10 @@ def record_call_data(db: Session, call: Call, data: dict[str, Any]) -> dict:
         states = [s.strip().upper()[:2] for s in (data["top_states"] if isinstance(data["top_states"], list) else str(data["top_states"]).split(",")) if s.strip()]
         prof["top_states"] = states[:3]
         got["top_states"] = prof["top_states"]
+    if data.get("licensed_states"):
+        ls = data["licensed_states"] if isinstance(data["licensed_states"], list) else str(data["licensed_states"]).split(",")
+        prof["licensed_states"] = [s.strip().upper()[:2] for s in ls if s.strip()][:10]
+        got["licensed_states"] = prof["licensed_states"]
     if data.get("specialty"):
         c.specialty = str(data["specialty"])[:100]
         got["specialty"] = c.specialty

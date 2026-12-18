@@ -9,3 +9,4 @@ elevenlabs/.provisioned.json
 .deploy-secrets.env
 .env*
 !.env.example
+trial/

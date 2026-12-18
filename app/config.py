@@ -38,7 +38,11 @@ class Config(BaseSettings):
     elevenlabs_api_key: str = ""
     elevenlabs_base_url: str = "https://api.elevenlabs.io"
     elevenlabs_agent_id: str = ""
-    elevenlabs_agent_phone_number_id: str = ""  # SIP-trunk phone number id (bridge -> RingCentral)
+    elevenlabs_agent_phone_number_id: str = ""  # ElevenLabs phone number id (Twilio number or SIP trunk to RingCentral)
+    elevenlabs_phone_provider: str = "auto"  # auto | twilio | sip_trunk (auto asks ElevenLabs once)
+    # auto: when ElevenLabs is configured but no phone number is attached yet, calls are SIMULATED end to end
+    # (scripted conversation through the real tools + post-call pipeline, nothing is dialled). on | off force it.
+    call_simulation: str = "auto"
     elevenlabs_webhook_secret: str = ""  # HMAC secret for post-call webhooks
     tools_shared_secret: str = ""  # bearer secret ElevenLabs sends on tool calls
     elevenlabs_webhook_tolerance_secs: int = 30 * 60
@@ -97,6 +101,14 @@ class Config(BaseSettings):
     @property
     def elevenlabs_live(self) -> bool:
         return self.mode("elevenlabs", bool(self.elevenlabs_api_key and self.elevenlabs_agent_id)) == "live"
+
+    @property
+    def call_simulation_active(self) -> bool:
+        if self.call_simulation == "on":
+            return True
+        if self.call_simulation == "off":
+            return False
+        return self.elevenlabs_live and not self.elevenlabs_agent_phone_number_id
 
     @property
     def jobdiva_live(self) -> bool:

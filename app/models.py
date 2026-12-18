@@ -192,6 +192,7 @@ class Call(Base):
     block_detail: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
     counts_toward_limit: Mapped[bool] = mapped_column(Boolean, default=True)
     is_test: Mapped[bool] = mapped_column(Boolean, default=False)
+    simulated: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # played by the call simulator, nothing dialled
 
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     started_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime, nullable=True)

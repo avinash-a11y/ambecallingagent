@@ -26,6 +26,19 @@ def test_every_prompt_variable_is_supplied_at_dial_time(db, campaign, recruiter)
     assert all(isinstance(v, str) for v in dialer.build_dynamic_variables(db, call, c, recruiter, None, campaign).values())
 
 
+def test_indeed_campaign_says_where_the_application_came_from(db, campaign, recruiter):
+    c = add_lead(db, campaign)
+    call = Call(candidate_id=c.id, to_number=c.phone, campaign_id=campaign.id)
+    db.add(call)
+    db.flush()
+    generic = dialer.build_dynamic_variables(db, call, c, recruiter, None, campaign)
+    assert generic["application_phrase"] == "We received your application with Ambe Healthcare Staffing"
+    campaign.source_params = {"application_source": "Indeed"}
+    v = dialer.build_dynamic_variables(db, call, c, recruiter, None, campaign)
+    assert v["application_phrase"] == "We received your application through Indeed"
+    assert "Indeed" in v["lead_source"] or c.lead_source_note
+
+
 def test_tool_endpoints_exist_and_names_match():
     from app.main import app
     paths = set(app.openapi()["paths"])

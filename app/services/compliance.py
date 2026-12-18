@@ -45,7 +45,7 @@ def _dialled(db: Session, phone: str, since: datetime):
 
 def evaluate(
     db: Session, candidate: Candidate, now: datetime, *,
-    is_callback: bool = False, allow_test_consent: bool = False,
+    is_callback: bool = False, allow_test_consent: bool = False, ignore_window: bool = False,
 ) -> GateResult:
     phone = candidate.phone
 
@@ -72,7 +72,7 @@ def evaluate(
         candidate.state, get_setting(db, "calling_window_start"), get_setting(db, "calling_window_end"),
         get_setting(db, "state_call_windows"),
     )
-    if not tzs.in_window(now, zones, start, end):
+    if not ignore_window and not tzs.in_window(now, zones, start, end):
         return GateResult(
             False, "outside_hours",
             f"Outside {start:%H:%M}-{end:%H:%M} local ({', '.join(zones)})",

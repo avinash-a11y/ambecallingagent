@@ -70,6 +70,13 @@ def build_dynamic_variables(db: Session, call: Call, cand: Candidate, rec: Optio
     transfer = ""
     if get_setting(db, "live_transfer_enabled") and rec and rec.transfer_number and _in_transfer_hours(db):
         transfer = rec.transfer_number
+    src = ((campaign.source_params or {}).get("application_source") if campaign else None) or ""
+    if not src and "indeed" in (cand.lead_source or "").lower():
+        src = "Indeed"
+    application_phrase = (f"We received your application through {src}" if src
+                          else "We received your application with Ambe Healthcare Staffing")
+    default_source = (f"you applied to Ambe Healthcare Staffing through {src}" if src
+                      else "you previously applied or registered with Ambe Healthcare Staffing")
     vars_ = {
         "call_id": call.id,
         "candidate_id": cand.id,
@@ -80,7 +87,8 @@ def build_dynamic_variables(db: Session, call: Call, cand: Candidate, rec: Optio
         "candidate_email": cand.email or "",
         "candidate_state": cand.state or "",
         "recruiter_name": rec.name if rec else "one of our recruiters",
-        "lead_source": cand.lead_source_note or "you previously applied or registered with Ambe Healthcare Staffing",
+        "lead_source": cand.lead_source_note or default_source,
+        "application_phrase": application_phrase,
         "campaign_name": campaign.name if campaign else "",
         "callback_number": cfg.company_callback_number or "",
         "is_callback": "true" if (lead and lead.is_callback) else "false",
@@ -141,7 +149,7 @@ def tick(db: Session, now: Optional[datetime] = None, max_calls: int = 20) -> di
         if used >= camp.concurrency_limit:
             continue
         cand = db.get(Candidate, lead.candidate_id)
-        gate = compliance.evaluate(db, cand, now, is_callback=lead.is_callback)
+        gate = compliance.evaluate(db, cand, now, is_callback=lead.is_callback, ignore_window=simulation_ignores_window(db))
         if not gate.allowed:
             _log_block(db, cand, lead, gate, now)
             lead.last_block_code, lead.last_block_detail = gate.code, gate.detail
@@ -161,7 +169,17 @@ def tick(db: Session, now: Optional[datetime] = None, max_calls: int = 20) -> di
     return stats
 
 
-def place_call(db: Session, lead: CampaignLead, now: Optional[datetime] = None, *, is_test: bool = False) -> bool:
+def simulation_active() -> bool:
+    return bool(getattr(get_registry().elevenlabs, "simulated", False))
+
+
+def simulation_ignores_window(db: Session) -> bool:
+    """Simulated calls ring nobody, so by default they run around the clock (setting simulation_respects_calling_window)."""
+    return simulation_active() and not get_setting(db, "simulation_respects_calling_window")
+
+
+def place_call(db: Session, lead: CampaignLead, now: Optional[datetime] = None, *, is_test: bool = False,
+               simulate_scenario: Optional[str] = None) -> bool:
     now = now or utcnow()
     cand = db.get(Candidate, lead.candidate_id)
     camp = db.get(Campaign, lead.campaign_id)
@@ -195,6 +213,18 @@ def place_call(db: Session, lead: CampaignLead, now: Optional[datetime] = None, 
     call.started_at = utcnow()
     cand.last_called_at = call.started_at
     db.commit()
+    if simulation_active():
+        from . import simulator
+        try:
+            simulator.complete_call(db, call, simulate_scenario)
+        except Exception as e:  # noqa: BLE001 - never leave a simulated call hanging in "dialing"
+            db.rollback()
+            log.exception("simulated call %s failed", call.id)
+            call = db.get(Call, call.id)
+            call.status, call.outcome, call.termination_reason = "failed", "failed", f"simulation error: {e}"[:300]
+            call.ended_at, call.jobdiva_sync_status = utcnow(), "skipped"
+            finish_lead(db, call)
+            db.commit()
     return True
 
 

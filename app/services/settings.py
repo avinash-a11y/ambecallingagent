@@ -40,6 +40,10 @@ DEFAULTS: dict[str, Any] = {
     "daily_summary_recipients": [],
     "daily_summary_hour_et": 8,
     "open_orders_stale_days": 7,
+    # Call simulation (used until a phone number is attached to ARIA): which scripted outcome to play.
+    # booked | callback | voicemail | not_interested | human_now | no_answer | mix (rotates through them)
+    "simulated_outcome": "booked",
+    "simulation_respects_calling_window": False,
     "company_facts": {
         "certifications": "Joint Commission Certified; Women-Owned Minority Certified",
         "hq": "Secaucus, New Jersey",

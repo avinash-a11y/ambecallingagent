@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import Session
 
@@ -42,7 +42,7 @@ def call_row(c: Call) -> dict:
         "recruiter": {"id": c.recruiter.id, "name": c.recruiter.name} if c.recruiter else None,
         "created_at": c.created_at, "started_at": c.started_at, "ended_at": c.ended_at, "duration_secs": c.duration_secs,
         "connected": c.connected, "voicemail": c.voicemail, "escalated": c.escalated, "dnc": c.dnc_flag,
-        "block_code": c.block_code, "block_detail": c.block_detail, "is_test": c.is_test,
+        "block_code": c.block_code, "block_detail": c.block_detail, "is_test": c.is_test, "simulated": c.simulated,
         "meeting": _meeting(m) if m else None, "summary": c.summary,
         "jobdiva_sync_status": c.jobdiva_sync_status, "jobdiva_synced_at": c.jobdiva_synced_at,
         "has_recording": bool(c.recording_url),
@@ -69,7 +69,8 @@ def list_calls(
     start: Optional[datetime] = None, end: Optional[datetime] = None, campaign_id: Optional[str] = None,
     recruiter_id: Optional[str] = None, outcome: Optional[str] = None, scenario: Optional[str] = Query(None, description="scenario flag, e.g. rate_concern"),
     tag: Optional[str] = None, status: Optional[str] = None, q: Optional[str] = Query(None, description="name / phone search"),
-    include_blocked: bool = True, include_tests: bool = False, sort: str = "-created_at",
+    include_blocked: bool = True, include_tests: bool = False,
+    simulated: Optional[bool] = Query(None, description="true = only simulated calls, false = only real calls"), sort: str = "-created_at",
     pp: PageParams = Depends(), db: Session = Depends(get_db), p: Principal = Depends(current_principal),
 ):
     s, e = default_range(start, end, 30)
@@ -83,6 +84,8 @@ def list_calls(
         st = st.where(Call.block_code.is_(None))
     if not include_tests:
         st = st.where(Call.is_test.is_(False))
+    if simulated is not None:
+        st = st.where(Call.simulated.is_(simulated))
     if q:
         like = f"%{q.lower()}%"
         st = st.where(or_(func.lower(Candidate.first_name + " " + Candidate.last_name).like(like), Call.to_number.like(f"%{q}%")))
@@ -199,32 +202,45 @@ def resync(call_id: str, db: Session = Depends(get_db), p: Principal = Depends(r
 class TestCallIn(BaseModel):
     phone: str
     first_name: str = "Test"
+    last_name: Optional[str] = None
+    email: Optional[str] = None
+    state: Optional[str] = None
     specialty: str = "ICU RN"
     recruiter_id: Optional[str] = None
+    scenario: Optional[Literal["booked", "callback", "voicemail", "not_interested", "human_now", "no_answer", "mix"]] = Field(
+        default=None, description="Simulated calls only (no phone line attached): which outcome to play. Default: setting simulated_outcome.")
 
 
-@router.post("/calls/test", summary="Place a live test call to an allow-listed number (admin)")
+@router.post("/calls/test", summary="Place a test call (admin). Live: allow-listed numbers only. Simulated: any number, nothing is dialled")
 def test_call(body: TestCallIn, db: Session = Depends(get_db), p: Principal = Depends(require("admin"))) -> dict:
     from ..services import leads
     from ..services.tz import normalize_phone
     phone = normalize_phone(body.phone)
     if not phone:
         raise HTTPException(422, "Invalid phone number")
-    if phone not in (get_setting(db, "test_numbers") or []):
+    simulated = dialer.simulation_active()
+    if not simulated and phone not in (get_setting(db, "test_numbers") or []):
         raise HTTPException(403, "Number is not in the test_numbers allow-list (Settings). Test calls skip the consent check only for listed numbers.")
-    cand = leads.upsert_candidate(db, phone=phone, first_name=body.first_name, specialty=body.specialty,
-                                  recruiter_id=body.recruiter_id, lead_source="manual", actor=p.actor)
-    gate = compliance.evaluate(db, cand, utcnow(), is_callback=True, allow_test_consent=True)
+    cand = leads.upsert_candidate(db, phone=phone, first_name=body.first_name, last_name=body.last_name or "", email=body.email or "",
+                                  state=body.state or "", specialty=body.specialty, recruiter_id=body.recruiter_id,
+                                  lead_source="manual", actor=p.actor)
+    if simulated and not cand.has_valid_consent:  # nothing is dialled; record why the gate lets it through
+        cand.consent, cand.consent_at, cand.consent_source = True, utcnow(), "simulated test call (no phone line attached)"
+        db.flush()
+    gate = compliance.evaluate(db, cand, utcnow(), is_callback=True, allow_test_consent=True,
+                               ignore_window=dialer.simulation_ignores_window(db))
     if not gate.allowed:
         raise HTTPException(409, {"blocked": gate.code, "detail": gate.detail})
     camp = dialer.get_system_campaign(db)
     lead = dialer.enqueue(db, camp, cand, source="manual", is_callback=True, note="Test call")
-    ok = dialer.place_call(db, lead, is_test=True)
-    audit(db, p.actor, "call.test", "candidate", cand.id, phone=phone)
+    ok = dialer.place_call(db, lead, is_test=True, simulate_scenario=body.scenario)
+    audit(db, p.actor, "call.test", "candidate", cand.id, phone=phone, simulated=simulated)
     db.commit()
     call = db.scalar(select(Call).where(Call.campaign_lead_id == lead.id).order_by(Call.created_at.desc()))
-    return {"placed": ok, "call_id": call.id if call else None, "conversation_id": call.conversation_id if call else None,
-            "error": call.termination_reason if call and not ok else None}
+    return {"placed": ok, "simulated": simulated, "call_id": call.id if call else None,
+            "conversation_id": call.conversation_id if call else None, "status": call.status if call else None,
+            "outcome": call.outcome if call else None,
+            "error": call.termination_reason if call and (not ok or call.status == "failed") else None}
 
 
 # ---------------------------------------------------------------------------- KPIs
